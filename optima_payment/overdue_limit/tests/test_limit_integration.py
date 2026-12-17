@@ -159,3 +159,14 @@ class TestOverdueLimitIntegration(IntegrationTestCase):
         make_overdue_limit(party=self.customer, action=BLOCK_ON_SAVE, enabled=0)
         self.assertFalse(self.make_draft().is_new())
         self.assertFalse(self.overdue_messages())
+
+    def test_a_draft_or_cancelled_rule_does_nothing(self):
+        rule = make_overdue_limit(party=self.customer, action=BLOCK_ON_SAVE, do_not_submit=True)
+        self.assertFalse(self.make_draft().is_new())
+
+        rule.submit()
+        with self.assertRaises(OverdueLimitError):
+            self.make_draft()
+
+        rule.cancel()
+        self.assertFalse(self.make_draft().is_new())

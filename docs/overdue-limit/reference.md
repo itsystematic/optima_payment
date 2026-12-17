@@ -48,11 +48,11 @@ optima_payment/optima_payment/doctype/
 
 ## Data model
 
-**Time Based Overdue Limit** (not submittable, named `TBOL-.#####`, title `party`):
+**Time Based Overdue Limit** (submittable, named `TBOL-.#####`, title `party`):
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `enabled` | Check | Default 1. Only enabled rules are loaded or count as duplicates |
+| `enabled` | Check | Default 1. Only rules that are both submitted and enabled are loaded or count as duplicates |
 | `applies_to` | Select | Customer / Customer Group. Default Customer |
 | `party` | Dynamic Link → `applies_to` | Required |
 | `company` | Link Company | Optional. Blank means every company (see [Blank company](#blank-company)) |
@@ -65,9 +65,12 @@ optima_payment/optima_payment/doctype/
 Controller `validate`:
 
 - `threshold_days` must be above 0.
-- No other **enabled** rule may share `applies_to`, `party`, `company` and `action`. A blank company
-  only clashes with another blank company, so an every-company rule and a one-company rule with the
+- No other **submitted and enabled** rule may share `applies_to`, `party`, `company` and
+  `action`. A blank company only clashes with another blank company, so an every-company rule and a one-company rule with the
   same action can coexist, and both apply.
+
+A draft or cancelled rule does nothing. `enabled` cannot change after submit, so a rule in force is
+switched off by cancelling it.
 
 Permissions: **Accounts Manager** and **System Manager** have full access; **Accounts User** and
 **Sales User** read only. If sales users could edit rules or their exempt roles, the control would
@@ -129,8 +132,8 @@ Sales Order has neither `is_return` nor `is_consolidated`; `doc.get` returns `No
 `get_group_chain` reads the customer's group (`Customer.customer_group`, not the document's
 fetched copy) and its ancestors, nearest first, with one `lft <= … and rgt >= …` query. The
 `lft` / `rgt` of the group are read uncached: adding a group renumbers the tree in SQL, which
-leaves cached documents stale. `get_enabled_rules` loads every enabled rule naming the customer or
-any group in the chain, with their exempt roles.
+leaves cached documents stale. `get_enabled_rules` loads every submitted, enabled rule naming
+the customer or any group in the chain, with their exempt roles.
 
 `select_rules` then keeps the rules whose company is blank or equals the document's, finds the
 first tier that has any, in this order, and returns that tier's rules of the hook's action:
@@ -257,3 +260,7 @@ See [testing.md](../development/testing.md). The check's tests come as a pair in
 
 Every integration test starts from a customer whose Sales Invoice fell due 25 days ago and that
 ERPNext's own `update_invoice_status` has marked Overdue (`make_invoice_overdue`). The fixtures come from `optima_payment/tests/utils.py`.
+
+`make_overdue_limit` submits the rule it builds. The tests that need a draft pass `do_not_submit=True`:
+they prove that a draft or cancelled rule does nothing, that a draft is refused at submit once another
+copy is in force, and that a cancelled rule can be amended.

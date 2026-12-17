@@ -949,6 +949,7 @@ def make_overdue_limit(
     exempt_roles: list[str] | None = None,
     enabled: int = 1,
     do_not_insert: bool = False,
+    do_not_submit: bool = False,
 ) -> frappe.model.document.Document:
     rule = frappe.get_doc(
         {
@@ -962,6 +963,10 @@ def make_overdue_limit(
             "exempt_roles": [{"role": role} for role in exempt_roles or []],
         }
     )
-    if not do_not_insert:
-        rule.insert(ignore_permissions=True)
+    if do_not_insert:
+        return rule
+
+    rule.insert(ignore_permissions=True)
+    if not do_not_submit:
+        rule.submit()
     return rule

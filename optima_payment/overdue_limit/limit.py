@@ -182,10 +182,10 @@ def get_group_chain(customer_group: str | None) -> list[str]:
 
 
 def get_enabled_rules(parties: list[str]) -> list:
-    """The enabled rules naming any of ``parties``, each with its ``exempt_roles`` as a list."""
+    """The submitted, enabled rules naming any of ``parties``, each with its ``exempt_roles`` as a list."""
     rules = frappe.get_all(
         RULE,
-        filters={"enabled": 1, "party": ("in", parties)},
+        filters={"docstatus": 1, "enabled": 1, "party": ("in", parties)},
         fields=["name", "applies_to", "party", "company", "action", "threshold_days"],
         order_by="threshold_days asc, name asc",
     )
