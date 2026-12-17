@@ -64,7 +64,7 @@ factories instead of building documents inline:
 | `make_invoice_overdue(invoice, days)` | Moves the invoice's due date and payment schedule `days` into the past, then runs ERPNext's `update_invoice_status` so the invoice turns Overdue as it would on a live site |
 | `make_credit_note(invoice)` | An unsaved full return of the invoice, with the return reason some sites require |
 | `make_invoice_payment(invoice, allocate=…)` | A submitted Payment Entry for the invoice's outstanding amount; `allocate=False` leaves it unallocated, so the invoice stays outstanding while the customer owes nothing |
-| `make_overdue_limit(party=…, action=…, threshold_days=…, applies_to=…, company=…, exempt_roles=…, enabled=…)` | A Time Based Overdue Limit rule |
+| `make_overdue_limit(party=…, action=…, threshold_days=…, applies_to=…, company=…, exempt_roles=…, enabled=…)` | A submitted Time Based Overdue Limit rule; `do_not_submit=True` leaves it a draft |
 
 The factories are defensive (`get_or_create_*`) and work around this bench's KSA/ZATCA
 customizations (mandatory Arabic name fields, tax category, item tax templates, order-level

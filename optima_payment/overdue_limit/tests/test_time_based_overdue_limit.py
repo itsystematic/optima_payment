@@ -1,8 +1,8 @@
 # Copyright (c) 2026, IT Systematic and Contributors
 # See license.txt
 
-"""The rule's own validation: a positive threshold, and one enabled rule per party, company and
-action."""
+"""The rule's own validation: a positive threshold, and one submitted, enabled rule per party,
+company and action."""
 
 import erpnext
 import frappe
@@ -41,7 +41,24 @@ class TestTimeBasedOverdueLimit(IntegrationTestCase):
         rule = make_overdue_limit(party=self.customer, action=WARN_ON_SAVE)
         self.assertFalse(frappe.db.get_value(rule.doctype, rule.name, "company"))
 
-    def test_a_rule_can_be_saved_again(self):
+    def test_a_draft_is_not_a_duplicate_until_the_other_is_submitted(self):
+        first = make_overdue_limit(party=self.customer, action=WARN_ON_SAVE, do_not_submit=True)
+        second = make_overdue_limit(party=self.customer, action=WARN_ON_SAVE, do_not_submit=True)
+        first.submit()
+        with self.assertRaises(frappe.ValidationError):
+            second.submit()
+
+    def test_a_cancelled_rule_can_be_amended(self):
         rule = make_overdue_limit(party=self.customer, action=WARN_ON_SAVE)
+        rule.cancel()
+        amended = frappe.copy_doc(rule)
+        amended.amended_from = rule.name
+        amended.docstatus = 0
+        amended.insert(ignore_permissions=True)
+        amended.submit()
+        self.assertEqual(amended.docstatus, 1)
+
+    def test_a_draft_rule_can_be_saved_again(self):
+        rule = make_overdue_limit(party=self.customer, action=WARN_ON_SAVE, do_not_submit=True)
         rule.threshold_days = 25
         rule.save(ignore_permissions=True)

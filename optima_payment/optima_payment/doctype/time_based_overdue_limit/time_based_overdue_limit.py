@@ -18,6 +18,7 @@ class TimeBasedOverdueLimit(Document):
 		from optima_payment.optima_payment.doctype.time_based_overdue_limit_exempt_role.time_based_overdue_limit_exempt_role import TimeBasedOverdueLimitExemptRole
 
 		action: DF.Literal["Warn on Save", "Block on Save", "Block on Submit"]
+		amended_from: DF.Link | None
 		applies_to: DF.Literal["Customer", "Customer Group"]
 		company: DF.Link | None
 		enabled: DF.Check
@@ -46,6 +47,7 @@ class TimeBasedOverdueLimit(Document):
 			self.doctype,
 			{
 				"name": ("!=", self.name),
+				"docstatus": 1,
 				"enabled": 1,
 				"applies_to": self.applies_to,
 				"party": self.party,

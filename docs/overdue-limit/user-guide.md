@@ -43,7 +43,7 @@ under the other: the TBOL-00001 warning, then TBOL-00002 with *Your role lets yo
 
 ## Who can set rules
 
-Only **Accounts Manager** and **System Manager** can create, change or delete rules. Sales Users
+Only **Accounts Manager** and **System Manager** can create, submit, cancel or delete rules. Sales Users
 and Accounts Users can open them but not change them, so nobody can lift a block on their own
 customer or add their own role to the exempt list.
 
@@ -62,10 +62,12 @@ customer or add their own role to the exempt list.
    rule applies **from** that day: with 20, an invoice 20 days overdue already counts.
 7. *(Block actions only)* **Exempt Roles**: users with any of these roles get the warning but are
    not blocked.
-8. **Save**. Untick **Enabled** to switch a rule off without deleting it.
+8. **Save**, then **Submit**. The rule applies only once it is submitted with **Enabled** ticked.
+
+To switch a rule off, **Cancel** it. To change it, cancel it, then **Amend** and submit the new copy.
 
 A customer can have several rules, for example a 20-day warning and a 30-day block. Two
-enabled rules with the same customer or group, company and action are not allowed.
+submitted, enabled rules with the same customer or group, company and action are not allowed.
 
 ---
 
@@ -163,6 +165,7 @@ Al Noor Trading (no rule) → Retail (no rule) → Commercial: Block on Save, 30
 | A draft was submitted for an overdue customer | The customer only has a Block on Save rule, and the draft was saved before the rule applied | Add a Block on Submit rule |
 | A customer is blocked though they have paid | The payment or credit note is recorded but not allocated to the overdue invoice | Allocate it with **Payment Reconciliation** |
 | *Threshold Days must be greater than 0* | Threshold Days is 0 or empty | Enter a number of days above 0 |
-| *Enabled rule … already has the same Applies To, Party, Company and Action* | A second rule repeats an enabled one | Change the existing rule instead, or disable it first |
+| *Enabled rule … already has the same Applies To, Party, Company and Action* | A second rule repeats an enabled one | Cancel the existing rule first, or amend it instead |
 | A rule never fires though the invoice is long past due | The invoice still shows **Unpaid**: the site's scheduler is switched off | Ask the administrator to enable the scheduler |
+| A rule never fires at all | It is still a draft, is cancelled, or was submitted with **Enabled** unticked | Submit it, or amend it with **Enabled** ticked |
 | A rule never fires in one company | It names a different company | Clear **Company**, or set the right one |
