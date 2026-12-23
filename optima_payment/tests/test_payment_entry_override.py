@@ -2,10 +2,20 @@
 
 from unittest.mock import patch
 
+import erpnext
 import frappe
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe.tests.utils import FrappeTestCase
 
-from optima_payment.tests.utils import make_payment_entry
+from optima_payment.tests.utils import (
+    get_or_create_account,
+    get_or_create_customer,
+    get_or_create_supplier,
+    make_order_advance,
+    make_payment_entry,
+    make_reference_purchase_order,
+    make_reference_sales_order,
+)
 from optima_payment.override.doctype_class.payment_entry import CustomPaymentEntry
 
 
@@ -74,3 +84,72 @@ class TestCustomPaymentEntry(FrappeTestCase):
             pe.on_submit()
 
         self.assertIn("Difference Amount must be zero", str(exc.exception))
+
+
+class TestOrderAdvance(FrappeTestCase):
+    def setUp(self):
+        self.company = erpnext.get_default_company()
+
+    def tearDown(self):
+        frappe.db.rollback()
+        frappe.clear_cache()
+
+    def test_supplier_advance_updates_purchase_order(self):
+        """Does a purchase order know what was paid in advance, until the payment is cancelled?"""
+        order = make_reference_purchase_order(self.company, get_or_create_supplier())
+        self.assert_advance_follows_payment("Purchase Order", order)
+
+    def test_customer_advance_updates_sales_order(self):
+        """Does a sales order know what was received in advance, until the payment is cancelled?"""
+        order = make_reference_sales_order(self.company, get_or_create_customer())
+        self.assert_advance_follows_payment("Sales Order", order)
+
+    def test_invoice_matched_to_separate_account_advance_is_settled_once(self):
+        """When an advance kept in its own account is matched to an invoice, is the invoice paid only once?"""
+        pe = make_payment_entry(company=self.company)
+        currency = erpnext.get_company_currency(self.company)
+        account = get_or_create_account("Optima Test Advances Paid", self.company, "Asset", "Payable")
+        pe.update(
+            {
+                "name": "TEST-ADVANCE",
+                "party_type": "Supplier",
+                "party": "Test Supplier",
+                "paid_to": account,
+                "paid_from_account_currency": currency,
+                "paid_to_account_currency": currency,
+                "book_advance_payments_in_separate_party_account": 1,
+            }
+        )
+        pe.append(
+            "references",
+            {
+                "reference_doctype": "Purchase Invoice",
+                "reference_name": "TEST-INVOICE",
+                "allocated_amount": 100,
+                "exchange_rate": 1,
+                "account": account,
+                "reconcile_effect_on": pe.posting_date,
+                "advance_voucher_type": "Purchase Order",
+                "advance_voucher_no": "TEST-ORDER",
+            },
+        )
+        pe.setup_party_account_field()
+        pe.set_transaction_currency_and_rate()
+
+        rows = []
+        pe.add_party_gl_entries(rows)
+        pe.add_advance_gl_entries(rows, None)
+
+        settled = sum(row.debit - row.credit for row in rows if row.against_voucher == "TEST-INVOICE")
+        self.assertEqual(settled, 100)
+        self.assertEqual(rows[0].advance_voucher_no, "TEST-ORDER")
+
+    def assert_advance_follows_payment(self, doctype, name):
+        total = get_payment_entry(doctype, name).paid_amount
+        payment = make_order_advance(doctype, name, amount=40)
+
+        self.assertEqual(frappe.db.get_value(doctype, name, "advance_paid"), 40)
+        self.assertEqual(get_payment_entry(doctype, name).paid_amount, total - 40)
+
+        payment.cancel()
+        self.assertEqual(frappe.db.get_value(doctype, name, "advance_paid"), 0)
