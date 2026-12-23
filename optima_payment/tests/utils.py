@@ -84,6 +84,25 @@ def make_payment_entry(
     return pe
 
 
+def make_order_advance(doctype: str, name: str, *, amount: float) -> CustomPaymentEntry:
+    """Submit an advance payment against a Purchase Order or Sales Order."""
+    pe = get_payment_entry(doctype, name, party_amount=amount)
+    account = get_payment_entry_account(pe.company)
+    pe.update(
+        {
+            "paid_from" if pe.payment_type == "Pay" else "paid_to": account,
+            "reference_no": frappe.generate_hash(length=10),
+            "reference_date": nowdate(),
+            # Some sites make Remarks mandatory.
+            "custom_remarks": 1,
+            "remarks": "Optima test advance",
+        }
+    )
+    pe.insert(ignore_permissions=True)
+    pe.submit()
+    return pe
+
+
 # ====================================================================================================
 # ACCOUNT TREE / COMPANY FIXTURES
 # Shared financial fixtures (account, bank, cost center, project) reused across

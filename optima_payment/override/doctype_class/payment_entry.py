@@ -11,7 +11,7 @@ from erpnext.accounts.general_ledger import (
     process_gl_map,
 )
 from optima_payment import active_for_company
-from erpnext.accounts.utils import cancel_exchange_gain_loss_journal
+from erpnext.accounts.utils import cancel_exchange_gain_loss_journal, get_advance_payment_doctypes
 from erpnext import get_company_currency
 from erpnext.setup.utils import get_exchange_rate
 from frappe.utils import cint, flt
@@ -130,6 +130,7 @@ class CustomPaymentEntry(BasePaymentEntry):
         else:
             against_account = self.paid_from
 
+        advance_payment_doctypes = get_advance_payment_doctypes()
         party_account_type = frappe.db.get_value(
             "Party Type", self.party_type, "account_type"
         )
@@ -179,11 +180,33 @@ class CustomPaymentEntry(BasePaymentEntry):
                 {
                     dr_or_cr: allocated_amount_in_company_currency,
                     dr_or_cr + "_in_account_currency": d.allocated_amount,
-                    "against_voucher_type": d.reference_doctype,
-                    "against_voucher": d.reference_name,
                     "cost_center": cost_center,
+                    "advance_voucher_type": d.advance_voucher_type,
+                    "advance_voucher_no": d.advance_voucher_no,
                 }
             )
+
+            if d.reference_doctype in advance_payment_doctypes:
+                # ERPNext totals an order's Advance Paid from the ledger rows this link creates.
+                gle.update(
+                    {
+                        "against_voucher_type": self.doctype,
+                        "against_voucher": self.name,
+                        "advance_voucher_type": d.reference_doctype,
+                        "advance_voucher_no": d.reference_name,
+                    }
+                )
+            elif self.book_advance_payments_in_separate_party_account:
+                # add_advance_gl_entries posts the invoice side, so linking it here would settle it twice.
+                gle.update({"against_voucher_type": self.doctype, "against_voucher": self.name})
+            else:
+                gle.update(
+                    {
+                        "against_voucher_type": d.reference_doctype,
+                        "against_voucher": d.reference_name,
+                    }
+                )
+
             gl_entries.append(gle)
 
         if self.unallocated_amount:
