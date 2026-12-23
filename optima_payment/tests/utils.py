@@ -18,7 +18,7 @@ from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_ent
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 from erpnext.accounts.party import get_party_account
 from erpnext.controllers.accounts_controller import update_invoice_status
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, getdate, nowdate
 
 from optima_payment.override.doctype_class.payment_entry import CustomPaymentEntry
 from optima_payment.optima_payment.doctype.bank_guarantee_bg.bank_guarantee_bg import BankGuaranteeBG
@@ -84,6 +84,25 @@ def make_payment_entry(
     return pe
 
 
+def make_order_advance(doctype: str, name: str, *, amount: float) -> CustomPaymentEntry:
+    """Submit an advance payment against a Purchase Order or Sales Order."""
+    pe = get_payment_entry(doctype, name, party_amount=amount)
+    account = get_payment_entry_account(pe.company)
+    pe.update(
+        {
+            "paid_from" if pe.payment_type == "Pay" else "paid_to": account,
+            "reference_no": frappe.generate_hash(length=10),
+            "reference_date": nowdate(),
+            # Some sites make Remarks mandatory.
+            "custom_remarks": 1,
+            "remarks": "Optima test advance",
+        }
+    )
+    pe.insert(ignore_permissions=True)
+    pe.submit()
+    return pe
+
+
 # ====================================================================================================
 # ACCOUNT TREE / COMPANY FIXTURES
 # Shared financial fixtures (account, bank, cost center, project) reused across
@@ -123,6 +142,25 @@ def get_or_create_bank(bank_name: str = "Optima Test Bank") -> str:
     if not frappe.db.exists("Bank", bank_name):
         frappe.get_doc({"doctype": "Bank", "bank_name": bank_name}).insert(ignore_permissions=True)
     return bank_name
+
+
+def ensure_fiscal_year(date: str) -> None:
+    """Create the calendar Fiscal Year holding date when the site has none.
+
+    A fresh test site has only the current year, so a voucher dated a month ahead fails in December.
+    """
+    if frappe.db.exists("Fiscal Year", {"year_start_date": ["<=", date], "year_end_date": [">=", date]}):
+        return
+
+    year = getdate(date).year
+    frappe.get_doc(
+        {
+            "doctype": "Fiscal Year",
+            "year": str(year),
+            "year_start_date": f"{year}-01-01",
+            "year_end_date": f"{year}-12-31",
+        }
+    ).insert(ignore_permissions=True)
 
 
 def get_or_create_cost_center(company: str) -> str:
@@ -476,6 +514,7 @@ def make_bank_guarantee_bg(
     """Build a minimally valid Bank Guarantee-BG document for integration tests."""
     company = company or erpnext.get_default_company()
     make_optima_payment_setting(company)
+    ensure_fiscal_year(add_days(nowdate(), 30))
 
     bank = get_or_create_bank()
     account = get_or_create_account("Optima BG Test Account", company, "Asset", account_type="Bank")
@@ -548,6 +587,7 @@ def make_letter_of_credit(
     """Build a minimally valid Letter of Credit document for integration tests."""
     company = company or erpnext.get_default_company()
     make_optima_payment_setting(company)
+    ensure_fiscal_year(add_days(nowdate(), 30))
 
     bank = get_or_create_bank()
     account = get_or_create_account("Optima LC Test Account", company, "Asset", account_type="Bank")
