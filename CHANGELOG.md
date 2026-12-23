@@ -5,6 +5,17 @@ All notable changes to the Optima Payment app will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [16.0.1] - 2026-12-23
+
+### Fixed
+- A payment against a Purchase Order or Sales Order now updates the order's Advance Paid, and the
+  next payment made from the order suggests only the rest. Before, Advance Paid stayed at 0 and the
+  full amount was suggested again (#26).
+- An invoice matched to an advance kept in a separate account is no longer settled twice when the
+  payment's ledger rows are rebuilt, for example by a repost (#26).
+
+Advances submitted before this release keep their old ledger rows until they are reposted.
+
 ## [16.0.0] - 2026-11-26
 
 ### Added
